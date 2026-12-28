@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Enterprise-Support-Ticket-SLA-System
 A web-based enterprise support ticket management system with role-based access, ticket assignment and SLA tracking.
 - Project overview
@@ -12,3 +13,7 @@ A web-based enterprise support ticket management system with role-based access, 
 - Installation and execution steps
 - Demo login credentials (only demo accounts)
 - Screenshots
+=======
+# SmartTicket-SLA-Manager
+Enterprise Support Ticket and SLA Tracking System using FastAPI
+>>>>>>> 8fd34221b4b2618c282ec54c7080212ee27d1422
