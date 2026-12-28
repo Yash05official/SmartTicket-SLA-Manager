@@ -21,14 +21,12 @@
         </a>
     </div>
 
-
     <div class="ticket-form-container">
 
         <form id="createTicketForm">
 
             <div class="form-group">
                 <label for="title">Ticket Title</label>
-
                 <input
                     type="text"
                     id="title"
@@ -39,10 +37,8 @@
                 >
             </div>
 
-
             <div class="form-group">
                 <label for="description">Issue Description</label>
-
                 <textarea
                     id="description"
                     name="description"
@@ -52,41 +48,32 @@
                 ></textarea>
             </div>
 
-
             <div class="form-row">
 
                 <div class="form-group">
                     <label for="category">Ticket Category</label>
-
                     <select id="category" name="category" required>
-
                         <option value="">Select Category</option>
                         <option value="Hardware">Hardware</option>
                         <option value="Software">Software</option>
                         <option value="Network">Network</option>
                         <option value="Account Access">Account Access</option>
                         <option value="Other">Other</option>
-
                     </select>
                 </div>
 
-
                 <div class="form-group">
                     <label for="priority">Ticket Priority</label>
-
                     <select id="priority" name="priority" required>
-
                         <option value="">Select Priority</option>
                         <option value="Low">Low</option>
                         <option value="Medium">Medium</option>
                         <option value="High">High</option>
                         <option value="Critical">Critical</option>
-
                     </select>
                 </div>
 
             </div>
-
 
             <div class="form-note">
                 <strong>SLA Information</strong>
@@ -94,8 +81,7 @@
                 <p>Medium: 48 hours | Low: 72 hours</p>
             </div>
 
-
-            <button type="submit" class="primary-btn">
+            <button type="submit" class="primary-btn" id="submitTicketButton">
                 Submit Ticket
             </button>
 
@@ -106,5 +92,102 @@
     </div>
 
 </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const form = document.getElementById("createTicketForm");
+
+    if (!form) return;
+
+    form.addEventListener("submit", async function (event) {
+
+        event.preventDefault();
+
+        const message = document.getElementById("ticketMessage");
+        const button = document.getElementById("submitTicketButton");
+
+        const token = localStorage.getItem("access_token");
+
+        if (!token) {
+            message.textContent = "Your login session has expired. Please log in again.";
+            message.style.color = "red";
+            return;
+        }
+
+        const ticketData = {
+            title: document.getElementById("title").value.trim(),
+            description: document.getElementById("description").value.trim(),
+            category: document.getElementById("category").value,
+            priority: document.getElementById("priority").value
+        };
+
+        if (
+            !ticketData.title ||
+            !ticketData.description ||
+            !ticketData.category ||
+            !ticketData.priority
+        ) {
+            message.textContent = "Please complete all fields.";
+            message.style.color = "red";
+            return;
+        }
+
+        button.disabled = true;
+        button.textContent = "Submitting...";
+        message.textContent = "Submitting your ticket...";
+        message.style.color = "#2563b9";
+
+        try {
+
+            const response = await fetch("/api/tickets/", {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + token
+                },
+
+                body: JSON.stringify(ticketData)
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    result.detail || "Unable to submit ticket."
+                );
+            }
+
+            message.textContent =
+                "Ticket submitted successfully! Ticket ID: " +
+                result.ticket_number;
+
+            message.style.color = "green";
+
+            form.reset();
+
+            setTimeout(function () {
+                window.location.href = "/tickets";
+            }, 1500);
+
+        } catch (error) {
+
+            console.error("Ticket submission error:", error);
+
+            message.textContent = error.message;
+            message.style.color = "red";
+
+        } finally {
+
+            button.disabled = false;
+            button.textContent = "Submit Ticket";
+
+        }
+
+    });
+
+});
+</script>
 
 {% endblock %}
