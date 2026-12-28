@@ -6,102 +6,58 @@
 {% block content %}
 
 <div class="dashboard-container">
-    <div class="ticket-detail-card"
-         style="text-align:center; padding:60px 20px;">
-
-        <div class="logo-icon" style="margin:0 auto 20px;">
-            S
-        </div>
-
-        <h1 id="dashboardTitle">Loading Your Dashboard</h1>
-
+    <div class="ticket-detail-card" style="text-align:center; padding:60px 20px;">
+        <div class="logo-icon" style="margin:0 auto 20px;">S</div>
+        <h1>Loading Your Dashboard</h1>
         <p id="dashboardLoadingMessage">
             Verifying your account and preparing your workspace...
         </p>
-
     </div>
 </div>
 
 <script>
 document.addEventListener("DOMContentLoaded", async function () {
 
-    const message = document.getElementById(
-        "dashboardLoadingMessage"
-    );
-
-    const title = document.getElementById("dashboardTitle");
-
     const token = localStorage.getItem("access_token");
+    const message = document.getElementById("dashboardLoadingMessage");
+
+    if (!token) {
+        window.location.replace("/login");
+        return;
+    }
 
     try {
-
-        // Check whether the user is logged in
-        if (!token) {
-            window.location.replace("/login");
-            return;
-        }
-
-        // Get logged-in user information
         const response = await fetch("/api/auth/me", {
-            method: "GET",
             headers: {
-                "Authorization": `Bearer ${token}`,
-                "Content-Type": "application/json"
+                "Authorization": `Bearer ${token}`
             }
         });
 
-        // Handle invalid or expired login
-        if (response.status === 401 || response.status === 403) {
-            localStorage.removeItem("access_token");
-            window.location.replace("/login");
-            return;
-        }
-
         if (!response.ok) {
-            throw new Error(
-                "Unable to verify account. HTTP " + response.status
-            );
+            throw new Error("Your session is invalid or expired.");
         }
 
         const user = await response.json();
 
-        // Redirect according to user role
         if (user.role === "Administrator") {
-
-            message.textContent =
-                "Opening Administrator Dashboard...";
-
             window.location.replace("/dashboard/admin");
-
-        } else if (user.role === "Support Agent") {
-
-            message.textContent =
-                "Opening Support Agent Dashboard...";
-
+        }
+        else if (user.role === "Support Agent") {
             window.location.replace("/dashboard/agent");
-
-        } else if (user.role === "Employee") {
-
-            message.textContent =
-                "Opening Employee Dashboard...";
-
+        }
+        else if (user.role === "Employee") {
             window.location.replace("/dashboard/employee");
-
-        } else {
-
-            throw new Error("Unknown user role: " + user.role);
-
+        }
+        else {
+            throw new Error("Unknown user role.");
         }
 
     } catch (error) {
-
-        console.error("Dashboard redirection error:", error);
-
-        title.textContent = "Unable to Open Dashboard";
-
-        message.textContent = error.message +
-            ". Please refresh the page or log in again.";
-
+        localStorage.removeItem("access_token");
+        message.textContent = error.message;
+        setTimeout(() => {
+            window.location.replace("/login");
+        }, 1500);
     }
 
 });

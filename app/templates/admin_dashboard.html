@@ -12,123 +12,76 @@
             <p class="section-label">ADMINISTRATOR WORKSPACE</p>
             <h1>Administrator Dashboard</h1>
             <p class="page-description">
-                Manage support operations, users, tickets and SLA performance.
+                Manage support tickets and assign them to support agents.
             </p>
-            <p id="userGreeting" class="page-description"></p>
         </div>
 
-        <a href="/users" class="primary-btn">Manage Users</a>
+        <button class="primary-btn" onclick="loadAdminDashboard()">
+            Refresh Dashboard
+        </button>
     </div>
 
-    <section class="stats-grid">
+    <div id="adminMessage" style="margin:15px 0;"></div>
+
+    <!-- SUMMARY CARDS -->
+    <div class="stats-grid">
 
         <div class="stat-card">
-            <div class="stat-icon blue">T</div>
             <p>Total Tickets</p>
-            <h2 id="totalTickets">0</h2>
+            <h2 id="adminTotalTickets">0</h2>
         </div>
 
         <div class="stat-card">
-            <div class="stat-icon orange">O</div>
             <p>Open Tickets</p>
-            <h2 id="openTickets">0</h2>
+            <h2 id="adminOpenTickets">0</h2>
         </div>
 
         <div class="stat-card">
-            <div class="stat-icon purple">P</div>
             <p>In Progress</p>
-            <h2 id="inProgressTickets">0</h2>
+            <h2 id="adminInProgressTickets">0</h2>
         </div>
 
         <div class="stat-card">
-            <div class="stat-icon green">R</div>
             <p>Resolved Tickets</p>
-            <h2 id="resolvedTickets">0</h2>
+            <h2 id="adminResolvedTickets">0</h2>
         </div>
 
-    </section>
+    </div>
 
-    <section class="sla-section">
-
-        <h2>SLA Performance Monitoring</h2>
-
-        <div class="sla-grid">
-
-            <div class="sla-card due-soon">
-                <p>Due Soon</p>
-                <h2 id="dueSoonTickets">0</h2>
-                <span>Tickets approaching their SLA deadline</span>
-            </div>
-
-            <div class="sla-card overdue">
-                <p>Overdue</p>
-                <h2 id="overdueTickets">0</h2>
-                <span>Tickets exceeding their SLA deadline</span>
-            </div>
-
-        </div>
-
-    </section>
-
-    <section class="recent-section">
+    <!-- TICKET MANAGEMENT -->
+    <section class="dashboard-section">
 
         <div class="section-heading">
             <div>
                 <h2>Ticket Management</h2>
-                <p>Monitor tickets across the organization.</p>
+                <p>
+                    Assign tickets to Rahul Sharma or Priya Patil.
+                </p>
             </div>
-
-            <a href="/tickets" class="text-link">View All Tickets →</a>
         </div>
 
-        <div class="table-container">
-            <table>
+        <div style="overflow-x:auto;">
+
+            <table class="data-table" style="width:100%;">
+
                 <thead>
                     <tr>
-                        <th>Ticket ID</th>
-                        <th>Title</th>
+                        <th>Ticket</th>
+                        <th>Issue</th>
                         <th>Priority</th>
                         <th>Status</th>
-                        <th>Created At</th>
+                        <th>Assigned Agent</th>
+                        <th>Assign To</th>
                     </tr>
                 </thead>
 
-                <tbody id="recentTicketsTable">
+                <tbody id="adminTicketsTable">
                     <tr>
-                        <td colspan="5" class="empty-message">
-                            Loading tickets...
-                        </td>
+                        <td colspan="6">Loading tickets...</td>
                     </tr>
                 </tbody>
+
             </table>
-        </div>
-
-    </section>
-
-    <section class="recent-section">
-
-        <div class="section-heading">
-            <div>
-                <h2>Administration</h2>
-                <p>Manage users and support resources.</p>
-            </div>
-        </div>
-
-        <div class="stats-grid">
-
-            <div class="stat-card">
-                <div class="stat-icon blue">U</div>
-                <p>User Management</p>
-                <h3>Manage Accounts</h3>
-                <a href="/users" class="text-link">Open User Management →</a>
-            </div>
-
-            <div class="stat-card">
-                <div class="stat-icon purple">T</div>
-                <p>Ticket Management</p>
-                <h3>All Tickets</h3>
-                <a href="/tickets" class="text-link">Open Ticket Management →</a>
-            </div>
 
         </div>
 
@@ -137,33 +90,247 @@
 </div>
 
 <script>
-document.addEventListener("DOMContentLoaded", async function () {
-    const token = localStorage.getItem("access_token");
+(function () {
 
-    try {
-        if (!token) throw new Error("Login required");
+    const API_BASE = "/api";
 
-        const response = await fetch("/api/auth/me", {
-            headers: { Authorization: `Bearer ${token}` }
+    let tickets = [];
+    let agents = [];
+
+    function getAdminToken() {
+        return localStorage.getItem("access_token");
+    }
+
+    async function adminRequest(endpoint, options = {}) {
+
+        const token = getAdminToken();
+
+        if (!token) {
+            window.location.href = "/login";
+            throw new Error("Session expired. Please log in again.");
+        }
+
+        const response = await fetch(API_BASE + endpoint, {
+            ...options,
+            headers: {
+                "Content-Type": "application/json",
+                ...(options.headers || {}),
+                "Authorization": "Bearer " + token
+            }
         });
 
-        if (!response.ok) throw new Error("Session expired");
+        const data = await response.json().catch(() => ({}));
 
-        const user = await response.json();
+        if (!response.ok) {
+            throw new Error(
+                data.detail || "Request failed: HTTP " + response.status
+            );
+        }
 
-        if (user.role !== "Administrator") {
-            window.location.replace("/dashboard");
+        return data;
+    }
+
+    function showAdminMessage(message, success = false) {
+
+        const element = document.getElementById("adminMessage");
+
+        element.textContent = message;
+        element.style.color = success ? "green" : "#c0392b";
+    }
+
+    function escapeHTML(value) {
+
+        return String(value ?? "").replace(/[&<>"']/g, function (character) {
+            return {
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;"
+            }[character];
+        });
+    }
+
+    function updateAdminStatistics() {
+
+        document.getElementById("adminTotalTickets").textContent =
+            tickets.length;
+
+        document.getElementById("adminOpenTickets").textContent =
+            tickets.filter(ticket => ticket.status === "Open").length;
+
+        document.getElementById("adminInProgressTickets").textContent =
+            tickets.filter(ticket => ticket.status === "In Progress").length;
+
+        document.getElementById("adminResolvedTickets").textContent =
+            tickets.filter(ticket => ticket.status === "Resolved").length;
+    }
+
+    function renderAdminTickets() {
+
+        const table = document.getElementById("adminTicketsTable");
+
+        if (tickets.length === 0) {
+
+            table.innerHTML = `
+                <tr>
+                    <td colspan="6">No tickets found.</td>
+                </tr>
+            `;
+
             return;
         }
 
-        document.getElementById("userGreeting").textContent =
-            `Welcome back, ${user.name}`;
+        table.innerHTML = tickets.map(ticket => {
 
-    } catch (error) {
-        localStorage.removeItem("access_token");
-        window.location.replace("/login");
+            const assignedAgent = agents.find(
+                agent => Number(agent.id) === Number(ticket.assignee_id)
+            );
+
+            const agentOptions = agents.map(agent => `
+                <option
+                    value="${escapeHTML(agent.id)}"
+                    ${Number(agent.id) === Number(ticket.assignee_id) ? "selected" : ""}
+                >
+                    ${escapeHTML(agent.name)}
+                </option>
+            `).join("");
+
+            return `
+                <tr>
+
+                    <td>
+                        <strong>
+                            ${escapeHTML(ticket.ticket_number || "#" + ticket.id)}
+                        </strong>
+                    </td>
+
+                    <td>
+                        ${escapeHTML(ticket.title)}
+                        <br>
+                        <small>${escapeHTML(ticket.category)}</small>
+                    </td>
+
+                    <td>${escapeHTML(ticket.priority)}</td>
+
+                    <td>${escapeHTML(ticket.status)}</td>
+
+                    <td>
+                        ${assignedAgent
+                            ? escapeHTML(assignedAgent.name)
+                            : "Not Assigned"}
+                    </td>
+
+                    <td>
+                        <select id="admin-agent-${ticket.id}">
+                            <option value="">Select Agent</option>
+                            ${agentOptions}
+                        </select>
+
+                        <button
+                            class="primary-btn"
+                            onclick="assignAdminTicket(${ticket.id})">
+                            Assign
+                        </button>
+                    </td>
+
+                </tr>
+            `;
+
+        }).join("");
     }
-});
+
+    async function loadAdminDashboard() {
+
+        const table = document.getElementById("adminTicketsTable");
+
+        table.innerHTML = `
+            <tr>
+                <td colspan="6">Loading tickets...</td>
+            </tr>
+        `;
+
+        try {
+
+            const [ticketData, userData] = await Promise.all([
+                adminRequest("/tickets/"),
+                adminRequest("/users/")
+            ]);
+
+            if (!Array.isArray(ticketData)) {
+                throw new Error("Invalid ticket data received.");
+            }
+
+            if (!Array.isArray(userData)) {
+                throw new Error("Invalid user data received.");
+            }
+
+            tickets = ticketData;
+
+            agents = userData.filter(user =>
+                user.role === "Support Agent" &&
+                user.is_active !== false
+            );
+
+            updateAdminStatistics();
+            renderAdminTickets();
+
+            if (agents.length === 0) {
+                showAdminMessage("No active support agents found.");
+            } else {
+                showAdminMessage("Dashboard loaded successfully.", true);
+            }
+
+        } catch (error) {
+
+            table.innerHTML = `
+                <tr>
+                    <td colspan="6">${escapeHTML(error.message)}</td>
+                </tr>
+            `;
+
+            showAdminMessage(error.message);
+        }
+    }
+
+    async function assignAdminTicket(ticketId) {
+
+        const select = document.getElementById("admin-agent-" + ticketId);
+
+        if (!select || !select.value) {
+            showAdminMessage("Please select a support agent.");
+            return;
+        }
+
+        try {
+
+            await adminRequest(`/tickets/${ticketId}/assign`, {
+                method: "POST",
+                body: JSON.stringify({
+                    agent_id: Number(select.value)
+                })
+            });
+
+            showAdminMessage("Ticket assigned successfully.", true);
+
+            await loadAdminDashboard();
+
+        } catch (error) {
+
+            showAdminMessage(
+                "Assignment failed: " + error.message
+            );
+        }
+    }
+
+    window.loadAdminDashboard = loadAdminDashboard;
+    window.assignAdminTicket = assignAdminTicket;
+
+    document.addEventListener("DOMContentLoaded", function () {
+        loadAdminDashboard();
+    });
+
+})();
 </script>
 
 {% endblock %}
